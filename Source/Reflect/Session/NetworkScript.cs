@@ -22,7 +22,7 @@ public abstract class NetworkScript : Script
         get
         {
             if (_syncVars != null) return _syncVars;
-            
+
             const BindingFlags flags = BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Instance | BindingFlags.DeclaredOnly;
             var fields = new List<FieldInfo>();
             for (var type = GetType(); type != null && type != typeof(NetworkScript); type = type.BaseType)
@@ -57,7 +57,7 @@ public abstract class NetworkScript : Script
         for(var i = 0; i < sv.Length; i++)
             if (sv[i].IsDirty)
                 mask |= 1UL << i;
-        
+
         w.WriteULongVar(mask);
         for (var i = 0; i < sv.Length; i++)
         {
@@ -83,7 +83,7 @@ public abstract class NetworkScript : Script
         for (var i = 0; i < sv.Length; i++)
         {
             if ((mask & (1UL << i)) == 0) continue;
-            
+
             if (initialState)
                 sv[i].DeserializeFull(r);
             else
@@ -112,7 +112,7 @@ public abstract class NetworkScript : Script
 
         nm.Client.Send(w.ToSegment(), info.ChannelType);
     }
-    
+
     protected void SendClientRpc(string methodName, params object[] args)
     {
         var nm = NetworkManager.Instance;
@@ -134,7 +134,7 @@ public abstract class NetworkScript : Script
 
         nm.Server.SendToObservers(Identity, w.ToSegment(), info.ChannelType);
     }
-    
+
     protected void SendTargetRpc(NetworkConnection target, string methodName, params object[] args)
     {
         var nm = NetworkManager.Instance;
@@ -156,7 +156,7 @@ public abstract class NetworkScript : Script
 
         nm.Server.SendToConnection(target, w.ToSegment(), info.ChannelType);
     }
-    
+
     internal void DispatchRpc(ushort rpcId, ArraySegment<byte> argSeg)
     {
         var map = RpcRegistry.Get(GetType());
@@ -168,7 +168,7 @@ public abstract class NetworkScript : Script
         var args = RpcArgs.Parse(argSeg, info);
         info.Method.Invoke(this, args);
     }
-    
+
     public virtual void OnNetworkSpawn() {}
     public virtual void OnNetworkDespawn() {}
 }

@@ -1,4 +1,5 @@
 ﻿using System;
+using System.Collections.Generic;
 using FlaxEngine;
 
 namespace Reflect;
@@ -35,15 +36,39 @@ public class NetworkIdentity : Script
         get
         {
             if (_scripts != null) return _scripts;
-            
-            _scripts = Actor.GetScripts<NetworkScript>();
-            for (byte i = 0; i < _scripts.Length; i++)
+
+            var found = new List<NetworkScript>();
+            Collect(Actor, found);
+            if (found.Count > byte.MaxValue + 1)
+                throw new InvalidOperationException($"{Actor.Name} has {found.Count} NetworkScripts; at most {byte.MaxValue + 1} are supported per NetworkIdentity.");
+
+            _scripts = [.. found];
+            for (var i = 0; i < _scripts.Length; i++)
             {
                 _scripts[i].Identity = this;
-                _scripts[i].ComponentIndex = i;
+                _scripts[i].ComponentIndex = (byte)i;
             }
             return _scripts;
         }
+    }
+
+    private static void Collect(Actor actor, List<NetworkScript> found)
+    {
+        foreach (var script in actor.Scripts)
+            if (script is NetworkScript ns)
+                found.Add(ns);
+
+        foreach (var child in actor.Children)
+            if (child.GetScript<NetworkIdentity>() == null)
+                Collect(child, found);
+    }
+
+    public T GetNetworkScript<T>() where T : NetworkScript
+    {
+        foreach (var script in Scripts)
+            if (script is T match)
+                return match;
+        return null;
     }
 
     internal void NotifyDespawn()

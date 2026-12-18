@@ -40,7 +40,7 @@ public readonly struct NetworkRef : IEquatable<NetworkRef>
     public T Resolve<T>() where T : NetworkScript
     {
         var ni = Resolve();
-        return ni != null ? ni.Actor.GetScript<T>() : null;
+        return ni?.GetNetworkScript<T>();
     }
 
     public bool Equals(NetworkRef other) => NetId == other.NetId;
