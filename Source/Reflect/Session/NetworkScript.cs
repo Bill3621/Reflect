@@ -1,7 +1,4 @@
 ﻿using System;
-using System.Collections.Generic;
-using System.Linq;
-using System.Reflection;
 using FlaxEngine;
 
 namespace Reflect;
@@ -17,78 +14,16 @@ public abstract class NetworkScript : Script
     public bool HasAuthority => Identity != null && (NetworkIdentity.IsServer || Identity.IsOwnedLocally);
 
     private ISyncVar[] _syncVars;
-    public ISyncVar[] SyncVars
-    {
-        get
-        {
-            if (_syncVars != null) return _syncVars;
+    public ISyncVar[] SyncVars => _syncVars ??= SyncFields.Discover(this, typeof(NetworkScript));
 
-            const BindingFlags flags = BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Instance | BindingFlags.DeclaredOnly;
-            var fields = new List<FieldInfo>();
-            for (var type = GetType(); type != null && type != typeof(NetworkScript); type = type.BaseType)
-                fields.AddRange(type.GetFields(flags).Where(f => typeof(ISyncVar).IsAssignableFrom(f.FieldType)));
-
-            if (fields.Count > 64)
-                throw new InvalidOperationException($"{GetType().Name} has {fields.Count} SyncVars; at most 64 are supported per script.");
-
-            _syncVars = fields
-                .OrderBy(f => f.Name, StringComparer.Ordinal)
-                .ThenBy(f => f.DeclaringType.FullName, StringComparer.Ordinal)
-                .Select(f => (ISyncVar)f.GetValue(this))
-                .ToArray();
-
-            return _syncVars;
-        }
-    }
-
-    public bool AnyDirty()
-    {
-        var sv = SyncVars;
-        for (int i = 0; i < sv.Length; i++)
-            if (sv[i].IsDirty)
-                return true;
-        return false;
-    }
+    public bool AnyDirty() => SyncFields.AnyDirty(SyncVars);
+    public void SerializeFull(NetworkWriter w) => SyncFields.Write(SyncVars, w, true);
+    public void Deserialize(NetworkReader r, bool initialState) => SyncFields.Read(SyncVars, r, initialState);
 
     public void SerializeDelta(NetworkWriter w)
     {
-        var sv = SyncVars;
-        ulong mask = 0;
-        for(var i = 0; i < sv.Length; i++)
-            if (sv[i].IsDirty)
-                mask |= 1UL << i;
-
-        w.WriteULongVar(mask);
-        for (var i = 0; i < sv.Length; i++)
-        {
-            if (!sv[i].IsDirty) continue;
-            sv[i].SerializeDelta(w);
-            sv[i].ClearDirty();
-        }
-    }
-
-    public void SerializeFull(NetworkWriter w)
-    {
-        var sv = SyncVars;
-        var mask = sv.Length == 64 ? ulong.MaxValue : (1UL << sv.Length) - 1;
-        w.WriteULongVar(mask);
-        for (var i = 0; i < sv.Length; i++)
-            sv[i].SerializeFull(w);
-    }
-
-    public void Deserialize(NetworkReader r, bool initialState)
-    {
-        var sv = SyncVars;
-        var mask = r.ReadULongVar();
-        for (var i = 0; i < sv.Length; i++)
-        {
-            if ((mask & (1UL << i)) == 0) continue;
-
-            if (initialState)
-                sv[i].DeserializeFull(r);
-            else
-                sv[i].DeserializeDelta(r);
-        }
+        SyncFields.Write(SyncVars, w, false);
+        SyncFields.ClearDirty(SyncVars);
     }
 
     protected void SendCommand(string methodName, params object[] args)

@@ -253,6 +253,10 @@ Constructor: `SyncVar<T>(T initial = default, Action<T, T> hook = null)`. The ho
 
 `ISyncVar` interface: `bool IsDirty`, `void ClearDirty()`, `void SerializeFull(NetworkWriter)`, `void SerializeDelta(NetworkWriter)`, `void DeserializeFull(NetworkReader)`, `void DeserializeDelta(NetworkReader)`.
 
+### SyncObject
+
+An abstract `ISyncVar` that groups up to 64 synchronized fields. Declare it directly on a script or use a concrete subclass with a public parameterless constructor in a [synchronized list](./syncvars.md#syncobject). No custom serializer is required for either use.
+
 ### SyncList&lt;T&gt;
 
 A synchronized list with operation-level delta tracking. Implements `ISyncVar` and `IReadOnlyList<T>`.
@@ -266,7 +270,7 @@ A synchronized list with operation-level delta tracking. Implements `ISyncVar` a
 - `event Action<int, T> OnRemove`
 - `event Action OnClear`
 
-Full serialization writes the entire list. Delta serialization writes the operation log (add, insert, set, removeAt, clear) since the last tick. Events fire on the client during `DeserializeDelta`.
+Full serialization writes the entire list. Delta serialization writes the operation log (add, insert, set, removeAt, clear) since the last tick. For `SyncObject` entries, field updates follow the structural operations and run field hooks in place. List events fire on the client during `DeserializeDelta`.
 
 ### SyncDictionary&lt;TKey, TValue&gt;
 
@@ -281,7 +285,7 @@ A synchronized dictionary with operation-level delta tracking. Implements `ISync
 - `event Action<TKey, TValue> OnRemove`
 - `event Action OnClear`
 
-Full serialization writes every key-value pair. Delta serialization writes the operation log (set, remove, clear) since the last tick. Events fire on the client during `DeserializeDelta`.
+Full serialization writes every key-value pair. Delta serialization writes the operation log (set, remove, clear) since the last tick. For `SyncObject` entries, field updates follow the structural operations and run field hooks in place. List events fire on the client during `DeserializeDelta`.
 
 ### NetworkRef
 

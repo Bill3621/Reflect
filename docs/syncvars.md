@@ -1,6 +1,6 @@
 # SyncVars
 
-Reflect gives you three synchronized field types: `SyncVar<T>` for single values, `SyncList<T>` for ordered collections, and `SyncDictionary<TKey, TValue>` for keyed lookups. All three implement `ISyncVar`, which means the server tracks their changes and ships deltas to clients automatically.
+Reflect supports `SyncVar<T>` for single values, `SyncList<T>` for ordered collections, and `SyncDictionary<TKey, TValue>` for keyed lookups. These types and the custom groups described under [SyncObject](#syncobject) implement `ISyncVar`, which means the server tracks their changes and ships deltas to clients automatically.
 
 ## Declaring a SyncVar
 
@@ -128,9 +128,37 @@ Scoreboard.OnRemove += (index, value) => Debug.Log($"Removed {value} at {index}"
 Scoreboard.OnClear += () => Debug.Log("Scoreboard cleared");
 ```
 
-On spawn (full serialization), the server writes the entire list. On each tick (delta serialization), it writes only the operations since the last tick. The element type `T` must have a registered serializer.
+On spawn (full serialization), the server writes the entire list. On each tick (delta serialization), it writes only the operations since the last tick. The element type `T` needs a registered serializer unless it derives from `SyncObject`.
 
 `SyncList<T>` implements `IReadOnlyList<T>`, so you can iterate and index it on any side. Only the server should mutate it.
+
+## SyncObject
+
+Derive from `SyncObject` to group synchronized fields. Reflect discovers initialized `ISyncVar` fields just as it does on a `NetworkScript`. Each object has its own limit of 64 fields. Ordinary fields and methods stay local.
+
+```csharp
+public sealed class InventorySlot : SyncObject
+{
+    public readonly SyncVar<int> Count = new();
+    public readonly SyncVar<string> ItemId = new();
+
+    public bool IsEmpty() => Count.Value <= 0 || string.IsNullOrEmpty(ItemId.Value);
+}
+
+public class Inventory : NetworkScript
+{
+    public readonly SyncList<InventorySlot> Slots = new();
+
+    public void AddOne(int index)
+    {
+        if (IsServer) Slots[index].Count.Value++;
+    }
+}
+```
+
+Use a concrete element type with a public parameterless constructor. Give each slot its own non-null instance of that exact type. Each object owns its dirty state, so sharing it across entries or scripts can lose updates.
+
+Spawn, add, insert and replacement send the full slot. Later edits send only the changed fields. Clients apply them to the existing slot, so use a `SyncVar` hook for field changes. `OnSet` fires only when the slot itself is replaced.
 
 ## SyncDictionary
 
@@ -167,7 +195,7 @@ Full serialization on spawn writes every key-value pair. Delta serialization wri
 
 ## The ISyncVar contract
 
-All three types implement `ISyncVar`, which is the interface Reflect uses to discover, serialize, and deserialize synchronized fields:
+All four types implement `ISyncVar`, which is the interface Reflect uses to discover, serialize, and deserialize synchronized fields:
 
 ```csharp
 public interface ISyncVar

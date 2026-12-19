@@ -110,7 +110,7 @@ The server rebuilds observers on three triggers: when an object spawns or despaw
 
 Delta serialization is a 64-bit mask. Reflect collects the dirty SyncVars on a script, sets the corresponding bits in a `ulong`, and writes the mask followed by only the dirty values. After writing, each dirty SyncVar clears its flag. Full serialization (used on spawn) writes the mask with all bits set for that script's SyncVar count, then every value. Because the mask is 64 bits wide, a single `NetworkScript` supports at most 64 SyncVars.
 
-`SyncList<T>` and `SyncDictionary<TKey, TValue>` use the same dirty-mask slot as a regular `SyncVar<T>`, but their delta format is an operation log rather than a single value. The list tracks add, insert, set, removeAt, and clear. The dictionary tracks set, remove, and clear. Both clear their operation log after each delta serialization.
+`SyncList<T>` and `SyncDictionary<TKey, TValue>` use the same dirty-mask slot as a regular `SyncVar<T>`, but their delta format is an operation log rather than a single value. The list tracks add, insert, set, removeAt, and clear. For `SyncObject` elements it also scans child dirty flags and appends updates at the final indices after structural changes. Each update carries a separate 64-bit field mask and the changed values. Entries already sent in full skip this step. The dictionary tracks set, remove, and clear. Both clear their operation log after each delta serialization.
 
 Before sending a full spawn snapshot to a new observer, the server flushes pending deltas to existing observers. This prevents the new observer from replaying collection operations already included in its snapshot. This flush can happen between regular sync ticks.
 
